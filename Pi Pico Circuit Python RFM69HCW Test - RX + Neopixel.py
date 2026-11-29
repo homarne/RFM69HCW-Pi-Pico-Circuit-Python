@@ -44,7 +44,6 @@ print(f"Frequency deviation: {rfm69.frequency_deviation}hz")
 
 packet_text = ""
 
-#To Do: Add some sort of error checking to the received data - the rf channel is not error-free
 def check_rx():
     global packet_text
     packet = rfm69.receive(timeout=0)  # Return immediately if no packet is available (i.e. wait 0 for packet)
@@ -52,7 +51,12 @@ def check_rx():
 #         print("No packet received")
         led.value = False
     else:
-        packet_text = str(packet, 'ascii')
+        # str can raise exceptions when decoding raw bytes - the RF channel is not error-free
+        try:
+            packet_text = str(packet, 'ascii')
+        except UnicodeDecodeError as error:
+            print(f"Decoding failed: {error}")
+            text = ""
 #         print('Received: {0}'.format(packet_text))
         led.value = True
 #         time.sleep(.1)
