@@ -48,17 +48,19 @@ def check_rx():
     global packet_text
     packet = rfm69.receive(timeout=0)  # Return immediately if no packet is available (i.e. wait 0 for packet)
     if packet is None:
-#         print("No packet received")
+        print("No packet received")
         led.value = False
     else:
         # str can raise exceptions when decoding raw bytes - the RF channel is not error-free
+        print("Packet received")
         try:
             packet_text = str(packet, 'ascii')
-        except UnicodeDecodeError as error:
-            print(f"Decoding failed: {error}")
+        except UnicodeError as error:	# Replace UnicodeDecodeError with UnicodeError - former is not supported in CircuitPython
+            print(f"ERROR: {error}")
             text = ""
-#         print('Received: {0}'.format(packet_text))
-        led.value = True
+        else:
+            print('Received: {0}'.format(packet_text))
+            led.value = True
 #         time.sleep(.1)
 #         led.value = False
 
@@ -145,5 +147,5 @@ while True:
         rainbow_cycle(0)  # Increase the number to slow down the rainbow
         check_rx()
     
-    print('Received: {0}'.format(packet_text))
+    #print('Received: {0}'.format(packet_text))
     
