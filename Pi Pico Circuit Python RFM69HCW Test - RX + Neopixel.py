@@ -42,27 +42,31 @@ print(f"Frequency: {rfm69.frequency_mhz}mhz")
 print(f"Bit rate: {rfm69.bitrate / 1000}kbit/s")
 print(f"Frequency deviation: {rfm69.frequency_deviation}hz")
 
+# Run once, after configuring the radio and checking chip state (which idles radio).
+rfm69.listen()
+
 packet_text = ""
 
 def check_rx():
     global packet_text
-    packet = rfm69.receive(timeout=0)  # Return immediately if no packet is available (i.e. wait 0 for packet)
+
+    if not rfm69.payload_ready():
+        return
+
+    packet = rfm69.receive(timeout=0, keep_listening=True)
     if packet is None:
-        print("No packet received")
+        return
+
+    try:
+        packet_text = str(packet, "ascii")
+    except UnicodeError as error:
+        packet_text = ""
         led.value = False
-    else:
-        # str can raise exceptions when decoding raw bytes - the RF channel is not error-free
-        print("Packet received")
-        try:
-            packet_text = str(packet, 'ascii')
-        except UnicodeError as error:	# Replace UnicodeDecodeError with UnicodeError - former is not supported in CircuitPython
-            print(f"ERROR: {error}")
-            text = ""
-        else:
-            print('Received: {0}'.format(packet_text))
-            led.value = True
-#         time.sleep(.1)
-#         led.value = False
+        print("Decode error:", error)
+        return
+
+    led.value = True
+    print("Received:", packet_text)
 
 # Onboard LED 
 led = digitalio.DigitalInOut(board.LED)
@@ -97,6 +101,15 @@ def rainbow_cycle(wait):
             pixels[i] = colorwheel(rc_index & 255)
         pixels.show()
         time.sleep(wait)
+        
+def rainbow_cycle_poll_rx(wait):
+    for j in range(255):
+        for i in range(num_pixels):
+            rc_index = (i * 256 // num_pixels) + j
+            pixels[i] = colorwheel(rc_index & 255)
+        pixels.show()
+        check_rx()
+        time.sleep(wait)
                  
 RED = (255, 0, 0)
 YELLOW = (255, 150, 0)
@@ -108,8 +121,8 @@ PURPLE = (180, 0, 255)
 num_pixels = NUM_PIXELS
 
 while True:
-    FILL = True
-    CHASE = True
+    FILL = False
+    CHASE = False
     CYCLE = True
     
     if FILL:
@@ -144,8 +157,8 @@ while True:
         check_rx()
     
     if CYCLE:
-        rainbow_cycle(0)  # Increase the number to slow down the rainbow
-        check_rx()
+        rainbow_cycle_poll_rx(0)  # Increase the number to slow down the rainbow
+        #check_rx()
     
     #print('Received: {0}'.format(packet_text))
     
